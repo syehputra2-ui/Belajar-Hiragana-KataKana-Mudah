@@ -1,0 +1,470 @@
+import React, { useEffect, useMemo, useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import { Search, RefreshCw, Volume2, Moon, Sun, PlayCircle, PauseCircle, RotateCcw, CheckCircle2, XCircle } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+
+// ---- Data: Full basic Gojuon + dakuten/handakuten + small kana + common digraphs ----
+// Each item: {kana, romaji, type: 'hiragana'|'katakana'}
+const HIRAGANA = [
+  // a-row
+  { kana: "あ", romaji: "a" }, { kana: "い", romaji: "i" }, { kana: "う", romaji: "u" }, { kana: "え", romaji: "e" }, { kana: "お", romaji: "o" },
+  // k-row
+  { kana: "か", romaji: "ka" }, { kana: "き", romaji: "ki" }, { kana: "く", romaji: "ku" }, { kana: "け", romaji: "ke" }, { kana: "こ", romaji: "ko" },
+  // s-row
+  { kana: "さ", romaji: "sa" }, { kana: "し", romaji: "shi" }, { kana: "す", romaji: "su" }, { kana: "せ", romaji: "se" }, { kana: "そ", romaji: "so" },
+  // t-row
+  { kana: "た", romaji: "ta" }, { kana: "ち", romaji: "chi" }, { kana: "つ", romaji: "tsu" }, { kana: "て", romaji: "te" }, { kana: "と", romaji: "to" },
+  // n-row
+  { kana: "な", romaji: "na" }, { kana: "に", romaji: "ni" }, { kana: "ぬ", romaji: "nu" }, { kana: "ね", romaji: "ne" }, { kana: "の", romaji: "no" },
+  // h-row
+  { kana: "は", romaji: "ha" }, { kana: "ひ", romaji: "hi" }, { kana: "ふ", romaji: "fu" }, { kana: "へ", romaji: "he" }, { kana: "ほ", romaji: "ho" },
+  // m-row
+  { kana: "ま", romaji: "ma" }, { kana: "み", romaji: "mi" }, { kana: "む", romaji: "mu" }, { kana: "め", romaji: "me" }, { kana: "も", romaji: "mo" },
+  // y-row
+  { kana: "や", romaji: "ya" }, { kana: "ゆ", romaji: "yu" }, { kana: "よ", romaji: "yo" },
+  // r-row
+  { kana: "ら", romaji: "ra" }, { kana: "り", romaji: "ri" }, { kana: "る", romaji: "ru" }, { kana: "れ", romaji: "re" }, { kana: "ろ", romaji: "ro" },
+  // w-row + n
+  { kana: "わ", romaji: "wa" }, { kana: "を", romaji: "wo" }, { kana: "ん", romaji: "n" },
+  // small vowels and tsu/ya/yu/yo (useful for digraphs and っ)
+  { kana: "ぁ", romaji: "xa/ small a" }, { kana: "ぃ", romaji: "xi/ small i" }, { kana: "ぅ", romaji: "xu/ small u" }, { kana: "ぇ", romaji: "xe/ small e" }, { kana: "ぉ", romaji: "xo/ small o" },
+  { kana: "ゃ", romaji: "xya/ small ya" }, { kana: "ゅ", romaji: "xyu/ small yu" }, { kana: "ょ", romaji: "xyo/ small yo" }, { kana: "っ", romaji: "xtsu/ sokuon" },
+  // dakuten/handakuten
+  { kana: "が", romaji: "ga" }, { kana: "ぎ", romaji: "gi" }, { kana: "ぐ", romaji: "gu" }, { kana: "げ", romaji: "ge" }, { kana: "ご", romaji: "go" },
+  { kana: "ざ", romaji: "za" }, { kana: "じ", romaji: "ji" }, { kana: "ず", romaji: "zu" }, { kana: "ぜ", romaji: "ze" }, { kana: "ぞ", romaji: "zo" },
+  { kana: "だ", romaji: "da" }, { kana: "ぢ", romaji: "ji/di" }, { kana: "づ", romaji: "zu/du" }, { kana: "で", romaji: "de" }, { kana: "ど", romaji: "do" },
+  { kana: "ば", romaji: "ba" }, { kana: "び", romaji: "bi" }, { kana: "ぶ", romaji: "bu" }, { kana: "べ", romaji: "be" }, { kana: "ぼ", romaji: "bo" },
+  { kana: "ぱ", romaji: "pa" }, { kana: "ぴ", romaji: "pi" }, { kana: "ぷ", romaji: "pu" }, { kana: "ぺ", romaji: "pe" }, { kana: "ぽ", romaji: "po" },
+  // common digraphs (yoon)
+  { kana: "きゃ", romaji: "kya" }, { kana: "きゅ", romaji: "kyu" }, { kana: "きょ", romaji: "kyo" },
+  { kana: "しゃ", romaji: "sha" }, { kana: "しゅ", romaji: "shu" }, { kana: "しょ", romaji: "sho" },
+  { kana: "ちゃ", romaji: "cha" }, { kana: "ちゅ", romaji: "chu" }, { kana: "ちょ", romaji: "cho" },
+  { kana: "にゃ", romaji: "nya" }, { kana: "にゅ", romaji: "nyu" }, { kana: "にょ", romaji: "nyo" },
+  { kana: "ひゃ", romaji: "hya" }, { kana: "ひゅ", romaji: "hyu" }, { kana: "ひょ", romaji: "hyo" },
+  { kana: "みゃ", romaji: "mya" }, { kana: "みゅ", romaji: "myu" }, { kana: "みょ", romaji: "myo" },
+  { kana: "りゃ", romaji: "rya" }, { kana: "りゅ", romaji: "ryu" }, { kana: "りょ", romaji: "ryo" },
+  { kana: "ぎゃ", romaji: "gya" }, { kana: "ぎゅ", romaji: "gyu" }, { kana: "ぎょ", romaji: "gyo" },
+  { kana: "じゃ", romaji: "ja" }, { kana: "じゅ", romaji: "ju" }, { kana: "じょ", romaji: "jo" },
+  { kana: "びゃ", romaji: "bya" }, { kana: "びゅ", romaji: "byu" }, { kana: "びょ", romaji: "byo" },
+  { kana: "ぴゃ", romaji: "pya" }, { kana: "ぴゅ", romaji: "pyu" }, { kana: "ぴょ", romaji: "pyo" },
+].map(x => ({...x, type: 'hiragana'}));
+
+const KATAKANA = [
+  // a-row
+  { kana: "ア", romaji: "a" }, { kana: "イ", romaji: "i" }, { kana: "ウ", romaji: "u" }, { kana: "エ", romaji: "e" }, { kana: "オ", romaji: "o" },
+  // k-row
+  { kana: "カ", romaji: "ka" }, { kana: "キ", romaji: "ki" }, { kana: "ク", romaji: "ku" }, { kana: "ケ", romaji: "ke" }, { kana: "コ", romaji: "ko" },
+  // s-row
+  { kana: "サ", romaji: "sa" }, { kana: "シ", romaji: "shi" }, { kana: "ス", romaji: "su" }, { kana: "セ", romaji: "se" }, { kana: "ソ", romaji: "so" },
+  // t-row
+  { kana: "タ", romaji: "ta" }, { kana: "チ", romaji: "chi" }, { kana: "ツ", romaji: "tsu" }, { kana: "テ", romaji: "te" }, { kana: "ト", romaji: "to" },
+  // n-row
+  { kana: "ナ", romaji: "na" }, { kana: "ニ", romaji: "ni" }, { kana: "ヌ", romaji: "nu" }, { kana: "ネ", romaji: "ne" }, { kana: "ノ", romaji: "no" },
+  // h-row
+  { kana: "ハ", romaji: "ha" }, { kana: "ヒ", romaji: "hi" }, { kana: "フ", romaji: "fu" }, { kana: "ヘ", romaji: "he" }, { kana: "ホ", romaji: "ho" },
+  // m-row
+  { kana: "マ", romaji: "ma" }, { kana: "ミ", romaji: "mi" }, { kana: "ム", romaji: "mu" }, { kana: "メ", romaji: "me" }, { kana: "モ", romaji: "mo" },
+  // y-row
+  { kana: "ヤ", romaji: "ya" }, { kana: "ユ", romaji: "yu" }, { kana: "ヨ", romaji: "yo" },
+  // r-row
+  { kana: "ラ", romaji: "ra" }, { kana: "リ", romaji: "ri" }, { kana: "ル", romaji: "ru" }, { kana: "レ", romaji: "re" }, { kana: "ロ", romaji: "ro" },
+  // w-row + n
+  { kana: "ワ", romaji: "wa" }, { kana: "ヲ", romaji: "wo" }, { kana: "ン", romaji: "n" },
+  // smalls
+  { kana: "ァ", romaji: "xa/ small a" }, { kana: "ィ", romaji: "xi/ small i" }, { kana: "ゥ", romaji: "xu/ small u" }, { kana: "ェ", romaji: "xe/ small e" }, { kana: "ォ", romaji: "xo/ small o" },
+  { kana: "ャ", romaji: "xya/ small ya" }, { kana: "ュ", romaji: "xyu/ small yu" }, { kana: "ョ", romaji: "xyo/ small yo" }, { kana: "ッ", romaji: "xtsu/ sokuon" },
+  // dakuten/handakuten
+  { kana: "ガ", romaji: "ga" }, { kana: "ギ", romaji: "gi" }, { kana: "グ", romaji: "gu" }, { kana: "ゲ", romaji: "ge" }, { kana: "ゴ", romaji: "go" },
+  { kana: "ザ", romaji: "za" }, { kana: "ジ", romaji: "ji" }, { kana: "ズ", romaji: "zu" }, { kana: "ゼ", romaji: "ze" }, { kana: "ゾ", romaji: "zo" },
+  { kana: "ダ", romaji: "da" }, { kana: "ヂ", romaji: "ji/di" }, { kana: "ヅ", romaji: "zu/du" }, { kana: "デ", romaji: "de" }, { kana: "ド", romaji: "do" },
+  { kana: "バ", romaji: "ba" }, { kana: "ビ", romaji: "bi" }, { kana: "ブ", romaji: "bu" }, { kana: "ベ", romaji: "be" }, { kana: "ボ", romaji: "bo" },
+  { kana: "パ", romaji: "pa" }, { kana: "ピ", romaji: "pi" }, { kana: "プ", romaji: "pu" }, { kana: "ペ", romaji: "pe" }, { kana: "ポ", romaji: "po" },
+  // digraphs
+  { kana: "キャ", romaji: "kya" }, { kana: "キュ", romaji: "kyu" }, { kana: "キョ", romaji: "kyo" },
+  { kana: "シャ", romaji: "sha" }, { kana: "シュ", romaji: "shu" }, { kana: "ショ", romaji: "sho" },
+  { kana: "チャ", romaji: "cha" }, { kana: "チュ", romaji: "chu" }, { kana: "チョ", romaji: "cho" },
+  { kana: "ニャ", romaji: "nya" }, { kana: "ニュ", romaji: "nyu" }, { kana: "ニョ", romaji: "nyo" },
+  { kana: "ヒャ", romaji: "hya" }, { kana: "ヒュ", romaji: "hyu" }, { kana: "ヒョ", romaji: "hyo" },
+  { kana: "ミャ", romaji: "mya" }, { kana: "ミュ", romaji: "myu" }, { kana: "ミョ", romaji: "myo" },
+  { kana: "リャ", romaji: "rya" }, { kana: "リュ", romaji: "ryu" }, { kana: "リョ", romaji: "ryo" },
+  { kana: "ギャ", romaji: "gya" }, { kana: "ギュ", romaji: "gyu" }, { kana: "ギョ", romaji: "gyo" },
+  { kana: "ジャ", romaji: "ja" }, { kana: "ジュ", romaji: "ju" }, { kana: "ジョ", romaji: "jo" },
+  { kana: "ビャ", romaji: "bya" }, { kana: "ビュ", romaji: "byu" }, { kana: "ビョ", romaji: "byo" },
+  { kana: "ピャ", romaji: "pya" }, { kana: "ピュ", romaji: "pyu" }, { kana: "ピョ", romaji: "pyo" },
+].map(x => ({...x, type: 'katakana'}));
+
+const ALL = [...HIRAGANA, ...KATAKANA];
+
+// Utility: shuffle array
+function shuffle(arr) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+// LocalStorage helpers
+const LS_KEYS = {
+  mastered: "maru_mastered_v1",
+  settings: "maru_settings_v1",
+  streak: "maru_streak_v1",
+  lastStudy: "maru_last_study_v1",
+};
+
+const defaultSettings = {
+  mode: "learn", // learn | quiz | chart
+  subset: "all", // all | hiragana | katakana
+  quizType: "kana->romaji", // or romaji->kana
+  dark: false,
+  autoPlayAudio: false,
+};
+
+function useClock() {
+  const [now, setNow] = useState(new Date());
+  useEffect(() => {
+    const t = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  const time = now.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false, timeZone: "Asia/Jakarta" });
+  const date = now.toLocaleDateString("id-ID", { weekday: "long", year: "numeric", month: "long", day: "numeric", timeZone: "Asia/Jakarta" });
+  return { time, date };
+}
+
+function useLocalStorageState(key, initial) {
+  const [state, setState] = useState(() => {
+    try {
+      const raw = localStorage.getItem(key);
+      return raw ? JSON.parse(raw) : initial;
+    } catch {
+      return initial;
+    }
+  });
+  useEffect(() => {
+    try { localStorage.setItem(key, JSON.stringify(state)); } catch {}
+  }, [key, state]);
+  return [state, setState];
+}
+
+function speak(text) {
+  try {
+    const utter = new SpeechSynthesisUtterance(text);
+    utter.lang = "ja-JP";
+    window.speechSynthesis.speak(utter);
+  } catch {}
+}
+
+function useStudyStreak() {
+  const [streak, setStreak] = useLocalStorageState(LS_KEYS.streak, 0);
+  const [last, setLast] = useLocalStorageState(LS_KEYS.lastStudy, null);
+  const markStudied = () => {
+    const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" }); // YYYY-MM-DD
+    if (last === today) return; // already counted today
+    if (last) {
+      const d1 = new Date(last);
+      const d2 = new Date(today);
+      const diff = (d2 - d1) / (1000*3600*24);
+      if (diff === 1) setStreak(s => s + 1); else setStreak(1);
+    } else {
+      setStreak(1);
+    }
+    setLast(today);
+  };
+  return { streak, markStudied };
+}
+
+export default function MaruKanaApp() {
+  const { time, date } = useClock();
+  const [settings, setSettings] = useLocalStorageState(LS_KEYS.settings, defaultSettings);
+  const [mastered, setMastered] = useLocalStorageState(LS_KEYS.mastered, {}); // key = kana, value = true
+  const { streak, markStudied } = useStudyStreak();
+
+  const dataset = useMemo(() => {
+    if (settings.subset === "hiragana") return HIRAGANA;
+    if (settings.subset === "katakana") return KATAKANA;
+    return ALL;
+  }, [settings.subset]);
+
+  const filtered = useMemo(() => dataset, [dataset]);
+  const learnedCount = useMemo(() => {
+    const totalH = HIRAGANA.filter(x => mastered[x.kana]).length;
+    const totalK = KATAKANA.filter(x => mastered[x.kana]).length;
+    return { h: totalH, k: totalK };
+  }, [mastered]);
+
+  const totalH = HIRAGANA.length;
+  const totalK = KATAKANA.length;
+
+  // Learn state
+  const [currentIdx, setCurrentIdx] = useState(0);
+  const [flipped, setFlipped] = useState(false);
+  const card = filtered[currentIdx % filtered.length];
+
+  useEffect(() => {
+    if (settings.autoPlayAudio && card) speak(card.kana);
+  }, [currentIdx, settings.autoPlayAudio, card]);
+
+  useEffect(() => { markStudied(); }, []);
+
+  function toggleMastered(kana) {
+    setMastered(prev => ({ ...prev, [kana]: !prev[kana] }));
+  }
+
+  // Quiz state
+  const [quizIdx, setQuizIdx] = useState(0);
+  const [quizScore, setQuizScore] = useState(0);
+  const [quizAnswered, setQuizAnswered] = useState(null); // selected option
+
+  const quizPool = useMemo(() => shuffle(filtered), [filtered, settings.quizType]);
+  const quizItem = quizPool[quizIdx % quizPool.length];
+  const quizOptions = useMemo(() => {
+    const choices = new Set([settings.quizType === 'kana->romaji' ? quizItem.romaji : quizItem.kana]);
+    const pool = shuffle(filtered).slice(0, 10);
+    for (const p of pool) {
+      if (choices.size >= 4) break;
+      choices.add(settings.quizType === 'kana->romaji' ? p.romaji : p.kana);
+    }
+    return shuffle(Array.from(choices));
+  }, [quizItem, filtered, settings.quizType]);
+
+  function submitQuiz(sel) {
+    if (quizAnswered !== null) return; // already answered
+    const correct = settings.quizType === 'kana->romaji' ? quizItem.romaji : quizItem.kana;
+    const ok = sel === correct;
+    if (ok) setQuizScore(s => s + 1);
+    setQuizAnswered(sel);
+    if (ok) toggleMastered(quizItem.kana);
+  }
+
+  function nextQuiz() {
+    setQuizIdx(i => i + 1);
+    setQuizAnswered(null);
+  }
+
+  const progressH = Math.round((learnedCount.h / totalH) * 100);
+  const progressK = Math.round((learnedCount.k / totalK) * 100);
+
+  const circle = (
+    <div className="relative mx-auto my-6 flex h-48 w-48 items-center justify-center rounded-full bg-white shadow-inner">
+      <div className="absolute h-28 w-28 rounded-full" style={{ background: "red" }} />
+      <span className="relative z-10 text-5xl">😊</span>
+    </div>
+  );
+
+  return (
+    <div className={"min-h-screen px-4 pb-24 pt-6 "+(settings.dark?"bg-neutral-950 text-neutral-100":"bg-white text-neutral-900")}> 
+      <div className="mx-auto max-w-5xl">
+        {/* Header */}
+        <div className="mb-4 flex items-center justify-between">
+          <div>
+            <div className="text-sm opacity-70">{date}</div>
+            <div className="text-4xl font-bold tracking-tight">{time}</div>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button variant="secondary" onClick={() => setSettings(s => ({...s, dark: !s.dark}))} className="rounded-2xl">
+              {settings.dark ? <Sun className="h-5 w-5"/> : <Moon className="h-5 w-5"/>}
+            </Button>
+            <Button variant="secondary" onClick={() => setSettings(s => ({...s, autoPlayAudio: !s.autoPlayAudio}))} className="rounded-2xl">
+              <Volume2 className="mr-2 h-5 w-5"/> Auto Play
+            </Button>
+          </div>
+        </div>
+
+        {/* Title */}
+        <div className="mb-2 flex items-center justify-between">
+          <h1 className="text-2xl font-bold">Belajar Hiragana & Katakana — gaya "Maru"</h1>
+          <div className="text-sm opacity-70">Streak: <span className="font-semibold">{streak}🔥</span></div>
+        </div>
+
+        {circle}
+
+        {/* Controls */}
+        <div className="mb-4 grid gap-3 sm:grid-cols-3">
+          <Card className="rounded-2xl">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-base">Mode</CardTitle>
+            </CardHeader>
+            <CardContent className="flex flex-wrap gap-2">
+              {(["learn","quiz","chart"]).map(m => (
+                <Button key={m} onClick={() => setSettings(s=>({...s, mode: m}))} variant={settings.mode===m?"default":"secondary"} className="rounded-2xl capitalize">{m}</Button>
+              ))}
+            </CardContent>
+          </Card>
+
+          <Card className="rounded-2xl">
+            <CardHeader className="pb-2"><CardTitle className="text-base">Subset</CardTitle></CardHeader>
+            <CardContent className="flex flex-wrap gap-2">
+              {(["all","hiragana","katakana"]).map(m => (
+                <Button key={m} onClick={() => setSettings(s=>({...s, subset: m}))} variant={settings.subset===m?"default":"secondary"} className="rounded-2xl capitalize">{m}</Button>
+              ))}
+            </CardContent>
+          </Card>
+
+          <Card className="rounded-2xl">
+            <CardHeader className="pb-2"><CardTitle className="text-base">Quiz</CardTitle></CardHeader>
+            <CardContent className="flex flex-wrap items-center gap-2">
+              {(["kana->romaji","romaji->kana"]).map(m => (
+                <Button key={m} onClick={() => setSettings(s=>({...s, quizType: m}))} variant={settings.quizType===m?"default":"secondary"} className="rounded-2xl">{m}</Button>
+              ))}
+              <Button variant="secondary" className="rounded-2xl" onClick={()=>{setQuizIdx(0); setQuizScore(0);}}>
+                <RotateCcw className="mr-2 h-5 w-5"/> Reset
+              </Button>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Progress */}
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Card className="rounded-2xl">
+            <CardContent className="pt-4">
+              <div className="mb-2 flex items-center justify-between text-sm"><span>Hiragana {learnedCount.h}/{totalH}</span><span>{progressH}%</span></div>
+              <div className="h-2 w-full rounded-full bg-neutral-200 dark:bg-neutral-800">
+                <div className="h-2 rounded-full" style={{ width: `${progressH}%`, background: "#ff3b3b" }} />
+              </div>
+            </CardContent>
+          </Card>
+          <Card className="rounded-2xl">
+            <CardContent className="pt-4">
+              <div className="mb-2 flex items-center justify-between text-sm"><span>Katakana {learnedCount.k}/{totalK}</span><span>{progressK}%</span></div>
+              <div className="h-2 w-full rounded-full bg-neutral-200 dark:bg-neutral-800">
+                <div className="h-2 rounded-full" style={{ width: `${progressK}%`, background: "#3b82f6" }} />
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Main Area */}
+        <div className="mt-6">
+          {settings.mode === "learn" && (
+            <LearnView
+              card={card}
+              flipped={flipped}
+              onFlip={()=>setFlipped(f=>!f)}
+              onPrev={()=>{ setCurrentIdx(i=> (i-1+filtered.length)%filtered.length); setFlipped(false); }}
+              onNext={()=>{ setCurrentIdx(i=> (i+1)%filtered.length); setFlipped(false); }}
+              onSpeak={()=>speak(card.kana)}
+              isMastered={!!mastered[card?.kana]}
+              toggleMastered={()=>toggleMastered(card.kana)}
+            />
+          )}
+          {settings.mode === "quiz" && (
+            <QuizView
+              item={quizItem}
+              options={quizOptions}
+              quizType={settings.quizType}
+              score={quizScore}
+              index={quizIdx+1}
+              total={quizPool.length}
+              answered={quizAnswered}
+              onSelect={submitQuiz}
+              onNext={nextQuiz}
+            />
+          )}
+          {settings.mode === "chart" && (
+            <ChartView mastered={mastered} />
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function LearnView({ card, flipped, onFlip, onPrev, onNext, onSpeak, isMastered, toggleMastered }) {
+  return (
+    <div>
+      <div className="mb-4 flex items-center justify-center gap-2">
+        <div className="relative">
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={flipped?"back":"front"}
+              initial={{ rotateY: 90, opacity: 0 }}
+              animate={{ rotateY: 0, opacity: 1 }}
+              exit={{ rotateY: -90, opacity: 0 }}
+              transition={{ duration: 0.25 }}
+              className="flex h-56 w-full max-w-md cursor-pointer select-none items-center justify-center rounded-2xl border border-neutral-200 bg-neutral-50 text-center text-7xl dark:border-neutral-800 dark:bg-neutral-900"
+              onClick={onFlip}
+            >
+              {flipped ? <span className="text-4xl font-semibold">{card.romaji}</span> : <span>{card.kana}</span>}
+            </motion.div>
+          </AnimatePresence>
+          {isMastered && (
+            <div className="absolute -right-3 -top-3 rounded-full bg-green-500 px-2 py-1 text-xs font-semibold text-white shadow">
+              Mastered
+            </div>
+          )}
+        </div>
+      </div>
+      <div className="mb-6 flex items-center justify-center gap-2">
+        <Button className="rounded-2xl" variant="secondary" onClick={onPrev}><RefreshCw className="mr-2 h-4 w-4 rotate-180"/>Prev</Button>
+        <Button className="rounded-2xl" onClick={onSpeak}><Volume2 className="mr-2 h-4 w-4"/> Audio</Button>
+        <Button className="rounded-2xl" variant="secondary" onClick={onNext}>Next <RefreshCw className="ml-2 h-4 w-4"/></Button>
+      </div>
+      <div className="flex items-center justify-center gap-3">
+        <Button className="rounded-2xl" variant={isMastered?"default":"secondary"} onClick={toggleMastered}>
+          {isMastered? <CheckCircle2 className="mr-2 h-5 w-5"/> : <XCircle className="mr-2 h-5 w-5"/>}
+          Tandai {isMastered?"Sudah":"Belum"} Paham
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function QuizView({ item, options, quizType, score, index, total, answered, onSelect, onNext }) {
+  const prompt = quizType === 'kana->romaji' ? item.kana : item.romaji;
+  const correct = quizType === 'kana->romaji' ? item.romaji : item.kana;
+  return (
+    <div>
+      <div className="mb-2 text-center text-sm opacity-70">Soal {index}/{total} • Skor: <span className="font-semibold">{score}</span></div>
+      <div className="mb-6 flex items-center justify-center">
+        <div className="flex h-40 w-72 select-none items-center justify-center rounded-2xl border border-neutral-200 bg-neutral-50 text-6xl dark:border-neutral-800 dark:bg-neutral-900">
+          {prompt}
+        </div>
+      </div>
+      <div className="mx-auto grid max-w-2xl grid-cols-2 gap-3 sm:grid-cols-4">
+        {options.map(opt => {
+          const isCorrect = answered !== null && opt === correct;
+          const isWrong = answered !== null && opt === answered && opt !== correct;
+          return (
+            <Button key={opt} className="rounded-2xl py-6 text-lg" variant={isCorrect?"default": isWrong?"destructive":"secondary"} onClick={() => onSelect(opt)} disabled={answered !== null}>
+              {opt}
+            </Button>
+          );
+        })}
+      </div>
+      <div className="mt-6 flex items-center justify-center">
+        <Button className="rounded-2xl" onClick={onNext}>{answered === null ? "Lewati" : "Lanjut"}</Button>
+      </div>
+    </div>
+  );
+}
+
+function ChartView({ mastered }) {
+  const [q, setQ] = useState("");
+  const data = useMemo(() => ALL.filter(x => (
+    (x.kana.includes(q) || x.romaji.includes(q))
+  )), [q]);
+
+  return (
+    <div>
+      <div className="mb-3 flex items-center gap-2">
+        <div className="flex flex-1 items-center gap-2 rounded-2xl border border-neutral-200 bg-white px-3 py-2 shadow-sm dark:border-neutral-800 dark:bg-neutral-900">
+          <Search className="h-4 w-4 opacity-60"/>
+          <Input value={q} onChange={(e)=>setQ(e.target.value)} placeholder="Cari kana/romaji…" className="border-0 bg-transparent p-0 focus-visible:ring-0"/>
+        </div>
+      </div>
+      <div className="grid grid-cols-3 gap-2 sm:grid-cols-6 md:grid-cols-8">
+        {data.map(it => (
+          <div key={it.type+it.kana} className={`flex flex-col items-center justify-center rounded-xl border p-2 text-center ${mastered[it.kana]?"border-green-500 bg-green-50 dark:bg-green-950/30":"border-neutral-200 dark:border-neutral-800"}`}>
+            <div className="text-3xl">{it.kana}</div>
+            <div className="text-xs opacity-70">{it.romaji}</div>
+            <div className="mt-1 text-[10px] uppercase opacity-60">{it.type}</div>
+          </div>
+        ))}
+      </div>
+      <p className="mt-4 text-center text-sm opacity-70">Hijau = sudah ditandai paham</p>
+    </div>
+  );
+}
